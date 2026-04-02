@@ -1,0 +1,12 @@
+__pycache__/ 
+*.pyc 
+venv/ 
+model.pth 
+dataset.zip 
+eurosat_raw/ 
+data/ 
+raw/ 
+*.zip 
+*.jpg 
+*.png 
+*.jpeg 

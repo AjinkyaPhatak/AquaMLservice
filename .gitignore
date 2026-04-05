@@ -5,8 +5,5 @@ model.pth
 dataset.zip 
 eurosat_raw/ 
 data/ 
-raw/ 
-*.zip 
-*.jpg 
-*.png 
-*.jpeg 
+raw/
+*.zip

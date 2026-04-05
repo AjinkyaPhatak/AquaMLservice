@@ -66,7 +66,12 @@ def startup_event() -> None:
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "model_loaded": model_path.exists(),
+        "class_names": class_names,
+        "device": str(device),
+    }
 
 
 @app.post("/predict")
@@ -78,12 +83,34 @@ async def predict(file: UploadFile = File(...)) -> dict:
     if not image_bytes:
         raise HTTPException(status_code=400, detail="Uploaded image is empty.")
 
-    image = Image.open(BytesIO(image_bytes)).convert("RGB")
+    try:
+        image = Image.open(BytesIO(image_bytes)).convert("RGB")
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Uploaded file could not be decoded as an image.") from exc
+
     tensor = transform(image).unsqueeze(0).to(device)
 
     with torch.no_grad():
         outputs = model(tensor)
+        probabilities = torch.softmax(outputs, dim=1)[0]
         predicted_index = outputs.argmax(dim=1).item()
 
     predicted_class = class_names[predicted_index]
-    return {"prediction": CLASS_LABELS.get(predicted_class, "Medium Risk")}
+    predicted_label = CLASS_LABELS.get(predicted_class, "Medium Risk")
+    confidence = round(float(probabilities[predicted_index].item() * 100), 2)
+    probability_map = {
+        CLASS_LABELS.get(class_name, class_name): round(float(probability.item() * 100), 2)
+        for class_name, probability in zip(class_names, probabilities)
+    }
+    raw_probability_map = {
+        class_name: round(float(probability.item() * 100), 2)
+        for class_name, probability in zip(class_names, probabilities)
+    }
+
+    return {
+        "prediction": predicted_label,
+        "predicted_class": predicted_class,
+        "confidence": confidence,
+        "probabilities": probability_map,
+        "raw_probabilities": raw_probability_map,
+    }
